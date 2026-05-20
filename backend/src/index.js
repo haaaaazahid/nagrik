@@ -13,7 +13,11 @@ const server = http.createServer(app);
 socketService.init(server);
 
 app.use(cors({
-  origin: ['http://localhost:5173', 'http://127.0.0.1:5173'],
+  origin: [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'https://nagrik-six.vercel.app'
+  ],
   credentials: true
 }));
 
@@ -41,7 +45,7 @@ const startServer = async () => {
     await sequelize.authenticate();
     console.log('Database connection established.');
 
-    await sequelize.sync({ alter: true });
+    await sequelize.sync({ force: false, alter: false });
     console.log('Database models synced.');
 
     const count = await Department.count();
@@ -58,8 +62,8 @@ const startServer = async () => {
       console.log('Departments seeded.');
     }
 
-    server.listen(PORT, '127.0.0.1', () => {
-      console.log(`Nagrik Server running on http://127.0.0.1:${PORT}`);
+    server.listen(PORT, '0.0.0.0', () => {
+      console.log(`Nagrik Server running on http://0.0.0.0:${PORT}`);
     });
   } catch (error) {
     console.error('Failed to start server:', error);
