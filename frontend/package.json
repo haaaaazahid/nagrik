@@ -1,0 +1,42 @@
+{
+  "name": "nagrik-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@react-google-maps/api": "^2.20.8",
+    "@tanstack/react-query": "^5.100.9",
+    "axios": "^1.16.0",
+    "clsx": "^2.1.1",
+    "firebase": "^12.13.0",
+    "framer-motion": "^12.38.0",
+    "google-map-react": "^2.2.5",
+    "leaflet": "^1.9.4",
+    "leaflet-geosearch": "^4.4.0",
+    "lucide-react": "^1.14.0",
+    "qrcode": "^1.5.3",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-dropzone": "^15.0.0",
+    "react-google-autocomplete": "^2.7.5",
+    "react-hook-form": "^7.75.0",
+    "react-leaflet": "^4.2.1",
+    "react-router-dom": "^7.15.0",
+    "recharts": "^3.8.1",
+    "socket.io-client": "^4.8.3",
+    "tailwind-merge": "^3.6.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "autoprefixer": "^10.5.0",
+    "postcss": "^8.5.14",
+    "tailwindcss": "^4.3.0",
+    "vite": "^8.0.13"
+  }
+}

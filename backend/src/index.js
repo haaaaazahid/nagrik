@@ -1,0 +1,69 @@
+const express = require('express');
+const http = require('http');
+const cors = require('cors');
+const dotenv = require('dotenv');
+const { sequelize, Department } = require('./models');
+const socketService = require('./services/socket');
+
+dotenv.config();
+
+const app = express();
+const server = http.createServer(app);
+
+socketService.init(server);
+
+app.use(cors({
+  origin: ['http://localhost:5173', 'http://127.0.0.1:5173'],
+  credentials: true
+}));
+
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+app.get('/health', (req, res) => {
+  res.json({ status: 'OK', message: 'NAGRIK API is running' });
+});
+
+const authRoutes = require('./routes/auth');
+const complaintRoutes = require('./routes/complaints');
+const adminRoutes = require('./routes/admin');
+const userRoutes = require('./routes/users');
+
+app.use('/api/auth', authRoutes);
+app.use('/api/complaints', complaintRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/users', userRoutes);
+
+const PORT = process.env.PORT || 4000;
+
+const startServer = async () => {
+  try {
+    await sequelize.authenticate();
+    console.log('Database connection established.');
+
+    await sequelize.sync({ alter: true });
+    console.log('Database models synced.');
+
+    const count = await Department.count();
+    if (count === 0) {
+      await Department.bulkCreate([
+        { name: 'Roads & Infrastructure', code: 'ROADS' },
+        { name: 'Waste Management', code: 'WASTE' },
+        { name: 'Water & Sewage', code: 'WATER' },
+        { name: 'Electricity & Streetlights', code: 'ELEC' },
+        { name: 'Public Safety', code: 'SAFETY' },
+        { name: 'Traffic & Transport', code: 'TRAFFIC' },
+        { name: 'Health & Sanitation', code: 'HEALTH' }
+      ]);
+      console.log('Departments seeded.');
+    }
+
+    server.listen(PORT, '127.0.0.1', () => {
+      console.log(`Nagrik Server running on http://127.0.0.1:${PORT}`);
+    });
+  } catch (error) {
+    console.error('Failed to start server:', error);
+  }
+};
+
+startServer();
