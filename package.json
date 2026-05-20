@@ -9,10 +9,10 @@
     "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\""
   },
   "devDependencies": {
-    "concurrently": "^8.2.2"
+    "concurrently": "^8.2.2",
+    "vite": "^7.3.3"
   },
   "dependencies": {
-    "firebase": "^12.13.0",
-    "vite": "^8.0.13"
+    "firebase": "^12.13.0"
   }
 }
