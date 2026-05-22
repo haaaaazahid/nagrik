@@ -7,7 +7,6 @@ const getStats = async (req, res) => {
     const pendingComplaints = await Complaint.count({ where: { status: 'Pending' } });
     const resolvedComplaints = await Complaint.count({ where: { status: 'Resolved' } });
     
-    // Category stats
     const categoryStats = await Complaint.findAll({
       attributes: [
         'category',
@@ -16,7 +15,6 @@ const getStats = async (req, res) => {
       group: ['category']
     });
 
-    // Daily stats (last 7 days)
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
     
@@ -56,7 +54,38 @@ const getHeatmapData = async (req, res) => {
   }
 };
 
+const getUsers = async (req, res) => {
+  try {
+    const users = await User.findAll({
+      attributes: ['id', 'name', 'email', 'role', 'profilePhoto', 'created_at'],
+      order: [['created_at', 'DESC']]
+    });
+    res.json({ users });
+  } catch (error) {
+    console.error('Get users error:', error);
+    res.status(500).json({ message: 'Failed to fetch users' });
+  }
+};
+
+const updateUserRole = async (req, res) => {
+  try {
+    const { role } = req.body;
+    if (!['admin', 'citizen'].includes(role)) {
+      return res.status(400).json({ message: 'Invalid role. Must be admin or citizen.' });
+    }
+    const user = await User.findByPk(req.params.id);
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    await user.update({ role });
+    res.json({ message: 'Role updated successfully', user });
+  } catch (error) {
+    console.error('Update role error:', error);
+    res.status(500).json({ message: 'Failed to update role' });
+  }
+};
+
 module.exports = {
   getStats,
-  getHeatmapData
+  getHeatmapData,
+  getUsers,
+  updateUserRole
 };
