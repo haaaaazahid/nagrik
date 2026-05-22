@@ -35,6 +35,39 @@ exports.createComplaint = async (req, res) => {
       status: 'Pending'
     }, { transaction: t });
 
+    // Handle image uploads
+    if (req.files) {
+      const mediaRecords = [];
+
+      if (req.files['images']) {
+        for (const file of req.files['images']) {
+          mediaRecords.push({
+            complaintId: complaint.id,
+            userId,
+            type: 'image',
+            url: file.path,
+            publicId: file.filename
+          });
+        }
+      }
+
+      if (req.files['videos']) {
+        for (const file of req.files['videos']) {
+          mediaRecords.push({
+            complaintId: complaint.id,
+            userId,
+            type: 'video',
+            url: file.path,
+            publicId: file.filename
+          });
+        }
+      }
+
+      if (mediaRecords.length > 0) {
+        await Media.bulkCreate(mediaRecords, { transaction: t });
+      }
+    }
+
     await t.commit();
 
     const fullComplaint = await Complaint.findByPk(complaint.id, {
@@ -111,9 +144,7 @@ exports.getComplaintById = async (req, res) => {
 
 exports.likeComplaint = async (req, res) => {
   try {
-    const complaint = await Complaint.findOne({
-      where: { complaintId: req.params.id }
-    });
+    const complaint = await Complaint.findOne({ where: { complaintId: req.params.id } });
     if (!complaint) return res.status(404).json({ message: 'Complaint not found' });
 
     const userId = req.user.id;
@@ -126,7 +157,6 @@ exports.likeComplaint = async (req, res) => {
       return res.json({ message: 'Unliked', liked: false });
     }
 
-    // Create notification for complaint owner
     if (complaint.userId !== userId) {
       await Notification.create({
         userId: complaint.userId,
@@ -152,9 +182,7 @@ exports.addComment = async (req, res) => {
   try {
     const { content, parentId } = req.body;
 
-    const complaint = await Complaint.findOne({
-      where: { complaintId: req.params.id }
-    });
+    const complaint = await Complaint.findOne({ where: { complaintId: req.params.id } });
     if (!complaint) return res.status(404).json({ message: 'Complaint not found' });
 
     const comment = await Comment.create({
@@ -173,14 +201,9 @@ exports.addComment = async (req, res) => {
       content: comment.content,
       complaintId: comment.complaintId,
       created_at: comment.created_at || new Date(),
-      user: {
-        id: user.id,
-        name: user.name,
-        profilePhoto: user.profilePhoto
-      }
+      user: { id: user.id, name: user.name, profilePhoto: user.profilePhoto }
     };
 
-    // Notify complaint owner
     if (complaint.userId !== req.user.id) {
       await Notification.create({
         userId: complaint.userId,
@@ -206,16 +229,13 @@ exports.addComment = async (req, res) => {
 
 exports.verifyComplaint = async (req, res) => {
   try {
-    const complaint = await Complaint.findOne({
-      where: { complaintId: req.params.id }
-    });
+    const complaint = await Complaint.findOne({ where: { complaintId: req.params.id } });
     if (!complaint) return res.status(404).json({ message: 'Complaint not found' });
 
     complaint.verificationCount += 1;
     if (complaint.verificationCount >= 10) complaint.isTrending = true;
     await complaint.save();
 
-    // Notify complaint owner
     if (complaint.userId !== req.user.id) {
       await Notification.create({
         userId: complaint.userId,
@@ -246,7 +266,6 @@ exports.updateStatus = async (req, res) => {
     complaint.status = status;
     await complaint.save();
 
-    // Notify complaint owner of status change
     await Notification.create({
       userId: complaint.userId,
       type: 'status',
