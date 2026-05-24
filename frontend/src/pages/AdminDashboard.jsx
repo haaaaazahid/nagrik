@@ -578,7 +578,7 @@ const AdminDashboard = () => {
 
         {/* USER MANAGEMENT */}
         {activeTab === 'users' && (
-          <div className="glass-card overflow-hidden border-white/5">
+          <div className="glass-card border-white/5">
             {usersLoading ? (
               <div className="p-12 text-center text-gray-500 font-black uppercase tracking-widest text-xs">
                 Loading users...
