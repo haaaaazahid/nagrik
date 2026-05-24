@@ -1,5 +1,4 @@
 const { Complaint, Department, Media, AudioReport, Comment, Like, User, Notification, sequelize } = require('../models');
-const { extractGeoData } = require('../utils/geo');
 const socketService = require('../services/socket');
 const crypto = require('crypto');
 
@@ -35,39 +34,6 @@ exports.createComplaint = async (req, res) => {
       status: 'Pending'
     }, { transaction: t });
 
-    // Handle image uploads
-    if (req.files) {
-      const mediaRecords = [];
-
-      if (req.files['images']) {
-        for (const file of req.files['images']) {
-          mediaRecords.push({
-            complaintId: complaint.id,
-            userId,
-            type: 'image',
-            url: file.path,
-            publicId: file.filename
-          });
-        }
-      }
-
-      if (req.files['videos']) {
-        for (const file of req.files['videos']) {
-          mediaRecords.push({
-            complaintId: complaint.id,
-            userId,
-            type: 'video',
-            url: file.path,
-            publicId: file.filename
-          });
-        }
-      }
-
-      if (mediaRecords.length > 0) {
-        await Media.bulkCreate(mediaRecords, { transaction: t });
-      }
-    }
-
     await t.commit();
 
     const fullComplaint = await Complaint.findByPk(complaint.id, {
@@ -94,13 +60,14 @@ exports.createComplaint = async (req, res) => {
 
 exports.getComplaints = async (req, res) => {
   try {
-    const { status, category, trending, userId } = req.query;
+    const { status, category, trending, userId, priority } = req.query;
     const where = {};
 
     if (status) where.status = status;
     if (category) where.category = category;
     if (trending === 'true') where.isTrending = true;
     if (userId) where.userId = userId;
+    if (priority) where.priority = priority;
 
     const complaints = await Complaint.findAll({
       where,
@@ -281,6 +248,22 @@ exports.updateStatus = async (req, res) => {
     socketService.emitToAll('status_update', { complaintId: complaint.complaintId, status });
     res.json({ message: 'Status updated', complaint });
   } catch (error) {
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+exports.deleteComplaint = async (req, res) => {
+  try {
+    const complaint = await Complaint.findOne({
+      where: { complaintId: req.params.id }
+    });
+    if (!complaint) return res.status(404).json({ message: 'Complaint not found' });
+
+    await complaint.destroy();
+    socketService.emitToAll('complaint_deleted', { complaintId: req.params.id });
+    res.json({ message: 'Complaint deleted successfully' });
+  } catch (error) {
+    console.error('Delete error:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 };

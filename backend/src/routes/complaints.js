@@ -2,7 +2,9 @@ const express = require('express');
 const router = express.Router();
 const complaintController = require('../controllers/complaintController');
 const { protect, authorize } = require('../middleware/authMiddleware');
-const { upload } = require('../middleware/upload');
+const multer = require('multer');
+
+const upload = multer({ storage: multer.memoryStorage() });
 
 // Public routes
 router.get('/', complaintController.getComplaints);
@@ -24,5 +26,8 @@ router.post('/:id/comment', protect, complaintController.addComment);
 router.post('/:id/verify', protect, complaintController.verifyComplaint);
 
 router.put('/:id/status', protect, authorize('admin', 'department'), complaintController.updateStatus);
+
+// Admin only
+router.delete('/:id', protect, authorize('admin'), complaintController.deleteComplaint);
 
 module.exports = router;
