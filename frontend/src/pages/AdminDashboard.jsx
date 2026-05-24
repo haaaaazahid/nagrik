@@ -89,7 +89,9 @@ const DeleteModal = ({ complaint, onConfirm, onCancel, isDeleting }) => (
 // Actions dropdown
 const ActionsDropdown = ({ complaint, onStatusChange, onView, onDelete }) => {
   const [open, setOpen] = useState(false);
+  const [dropUp, setDropUp] = useState(false);
   const ref = useRef(null);
+  const btnRef = useRef(null);
 
   useEffect(() => {
     const handler = (e) => {
@@ -99,16 +101,30 @@ const ActionsDropdown = ({ complaint, onStatusChange, onView, onDelete }) => {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
+  const handleOpen = () => {
+    if (btnRef.current) {
+      const rect = btnRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      setDropUp(spaceBelow < 260);
+    }
+    setOpen(!open);
+  };
+
   return (
     <div className="relative" ref={ref}>
       <button
-        onClick={() => setOpen(!open)}
+        ref={btnRef}
+        onClick={handleOpen}
         className="p-2 hover:bg-white/10 rounded-lg text-gray-500 transition-colors"
       >
         <MoreVertical size={16} />
       </button>
       {open && (
-        <div className="absolute right-0 top-8 z-50 w-48 bg-[#1a1a2e] border border-white/10 rounded-2xl shadow-2xl overflow-hidden">
+        <div
+          className={`absolute right-0 z-[9999] w-52 bg-[#1a1a2e] border border-white/10 rounded-2xl shadow-2xl overflow-hidden ${
+            dropUp ? 'bottom-full mb-1' : 'top-full mt-1'
+          }`}
+        >
           <button
             onClick={() => { onView(complaint.complaintId); setOpen(false); }}
             className="w-full flex items-center gap-3 px-4 py-3 text-xs font-black uppercase tracking-widest hover:bg-white/5 transition-colors text-gray-300"
@@ -367,9 +383,7 @@ const AdminDashboard = () => {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest block mb-2">
-                  Status
-                </label>
+                <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest block mb-2">Status</label>
                 <select
                   value={filterStatus}
                   onChange={(e) => setFilterStatus(e.target.value)}
@@ -383,9 +397,7 @@ const AdminDashboard = () => {
                 </select>
               </div>
               <div>
-                <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest block mb-2">
-                  Priority
-                </label>
+                <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest block mb-2">Priority</label>
                 <select
                   value={filterPriority}
                   onChange={(e) => setFilterPriority(e.target.value)}
@@ -399,9 +411,7 @@ const AdminDashboard = () => {
                 </select>
               </div>
               <div>
-                <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest block mb-2">
-                  Category
-                </label>
+                <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest block mb-2">Category</label>
                 <select
                   value={filterCategory}
                   onChange={(e) => setFilterCategory(e.target.value)}
@@ -482,7 +492,7 @@ const AdminDashboard = () => {
 
         {/* REPORTS */}
         {activeTab === 'reports' && (
-          <div className="glass-card overflow-hidden border-white/5">
+          <div className="glass-card border-white/5 overflow-visible">
             {!complaints ? (
               <div className="p-12 text-center text-gray-500 font-black uppercase tracking-widest text-xs">
                 Loading reports...
@@ -492,60 +502,62 @@ const AdminDashboard = () => {
                 No reports match your filters
               </div>
             ) : (
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-white/5 border-b border-white/5">
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-gray-500">ID / Date</th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-gray-500">Issue</th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-gray-500">Priority</th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-gray-500">Status</th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-gray-500 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredComplaints.map((c) => (
-                    <tr key={c.id} className="border-b border-white/5 hover:bg-white/[0.02] transition-colors">
-                      <td className="px-6 py-4">
-                        <div className="text-xs font-black text-white">{c.complaintId}</div>
-                        <div className="text-[10px] font-bold text-gray-600">
-                          {new Date(c.created_at).toLocaleDateString()}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="text-sm font-black text-white max-w-[200px] truncate">{c.title}</div>
-                        <div className="text-[10px] font-bold text-gray-500">
-                          {c.address?.split(',')[0]} · {c.category}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className={`text-[10px] font-black px-2 py-1 rounded border ${priorityColors[c.priority] || 'text-gray-400 bg-white/5 border-white/10'}`}>
-                          {c.priority}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <select
-                          value={c.status}
-                          onChange={(e) => updateStatusMutation.mutate({ id: c.complaintId, status: e.target.value })}
-                          className={`bg-transparent text-[10px] font-black uppercase tracking-widest focus:outline-none cursor-pointer ${statusColors[c.status] || 'text-gray-400'}`}
-                        >
-                          <option value="Pending" className="bg-[#16161a] text-white">Pending</option>
-                          <option value="In Review" className="bg-[#16161a] text-white">In Review</option>
-                          <option value="Resolved" className="bg-[#16161a] text-white">Resolved</option>
-                          <option value="Rejected" className="bg-[#16161a] text-white">Rejected</option>
-                        </select>
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <ActionsDropdown
-                          complaint={c}
-                          onStatusChange={(id, status) => updateStatusMutation.mutate({ id, status })}
-                          onView={(id) => navigate(`/complaint/${id}`)}
-                          onDelete={(complaint) => setDeleteTarget(complaint)}
-                        />
-                      </td>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-white/5 border-b border-white/5">
+                      <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-gray-500">ID / Date</th>
+                      <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-gray-500">Issue</th>
+                      <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-gray-500">Priority</th>
+                      <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-gray-500">Status</th>
+                      <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-gray-500 text-right">Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {filteredComplaints.map((c) => (
+                      <tr key={c.id} className="border-b border-white/5 hover:bg-white/[0.02] transition-colors">
+                        <td className="px-6 py-4">
+                          <div className="text-xs font-black text-white">{c.complaintId}</div>
+                          <div className="text-[10px] font-bold text-gray-600">
+                            {new Date(c.created_at).toLocaleDateString()}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="text-sm font-black text-white max-w-[200px] truncate">{c.title}</div>
+                          <div className="text-[10px] font-bold text-gray-500">
+                            {c.address?.split(',')[0]} · {c.category}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className={`text-[10px] font-black px-2 py-1 rounded border ${priorityColors[c.priority] || 'text-gray-400 bg-white/5 border-white/10'}`}>
+                            {c.priority}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <select
+                            value={c.status}
+                            onChange={(e) => updateStatusMutation.mutate({ id: c.complaintId, status: e.target.value })}
+                            className={`bg-transparent text-[10px] font-black uppercase tracking-widest focus:outline-none cursor-pointer ${statusColors[c.status] || 'text-gray-400'}`}
+                          >
+                            <option value="Pending" className="bg-[#16161a] text-white">Pending</option>
+                            <option value="In Review" className="bg-[#16161a] text-white">In Review</option>
+                            <option value="Resolved" className="bg-[#16161a] text-white">Resolved</option>
+                            <option value="Rejected" className="bg-[#16161a] text-white">Rejected</option>
+                          </select>
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <ActionsDropdown
+                            complaint={c}
+                            onStatusChange={(id, status) => updateStatusMutation.mutate({ id, status })}
+                            onView={(id) => navigate(`/complaint/${id}`)}
+                            onDelete={(complaint) => setDeleteTarget(complaint)}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
         )}
