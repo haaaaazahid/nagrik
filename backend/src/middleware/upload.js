@@ -16,11 +16,21 @@ const storage = new CloudinaryStorage({
     return {
       folder: 'nagrik/complaints',
       resource_type: isVideo || isAudio ? 'video' : 'image',
-      allowed_formats: ['jpg', 'jpeg', 'png', 'webp', 'mp4', 'mp3', 'wav'],
+      allowed_formats: ['jpg', 'jpeg', 'png', 'webp', 'mp4', 'mov', 'webm', 'mp3', 'wav', 'ogg', 'm4a', 'aac'],
     };
   },
 });
 
-const upload = multer({ storage });
+const upload = multer({
+  storage,
+  limits: { fileSize: 20 * 1024 * 1024, files: 8 },
+  fileFilter: (req, file, callback) => {
+    const allowed = /^(image\/(jpeg|png|webp)|video\/(mp4|quicktime|webm)|audio\/(webm|ogg|mpeg|mp4|wav|aac))$/i;
+    if (!allowed.test(file.mimetype)) {
+      return callback(new Error('Unsupported evidence format. Use JPG, PNG, WEBP, MP4, MOV, WEBM, MP3, WAV or OGG.'));
+    }
+    callback(null, true);
+  }
+});
 
 module.exports = { upload, cloudinary };
