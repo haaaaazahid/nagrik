@@ -1,26 +1,35 @@
+
 const { Sequelize } = require('sequelize');
 const dotenv = require('dotenv');
 
 dotenv.config();
 
 const sequelize = new Sequelize(
-  process.env.DB_NAME || 'nagrik_db',
-  process.env.DB_USER || 'root',
-  process.env.DB_PASSWORD || '',
+  process.env.DB_NAME || 'nagrik',
+  process.env.DB_USER,
+  process.env.DB_PASSWORD,
   {
-    host: process.env.DB_HOST || 'localhost',
-    port: process.env.DB_PORT || 3306,
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT) || 4000,
     dialect: 'mysql',
-    logging: process.env.NODE_ENV === 'development' ? console.log : false,
+
+    logging: process.env.NODE_ENV === 'development'
+      ? console.log
+      : false,
+
     pool: {
       max: 5,
       min: 0,
-      acquire: 30000,
+      acquire: 60000,
       idle: 10000
     },
-    // Required for some MySQL 8+ configurations
+
     dialectOptions: {
-      connectTimeout: 60000
+      connectTimeout: 60000,
+      ssl: {
+        minVersion: 'TLSv1.2',
+        rejectUnauthorized: true
+      }
     }
   }
 );
@@ -28,9 +37,11 @@ const sequelize = new Sequelize(
 const testConnection = async () => {
   try {
     await sequelize.authenticate();
-    console.log('MySQL Database connection has been established successfully.');
+    console.log('TiDB MySQL database connected successfully.');
+    return true;
   } catch (error) {
-    console.error('Unable to connect to the MySQL database:', error);
+    console.error('Database connection failed:', error.message);
+    throw error;
   }
 };
 
