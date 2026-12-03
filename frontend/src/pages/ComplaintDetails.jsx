@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import axios from 'axios';
+import api from '../services/api';
 import { motion } from 'framer-motion';
 import { MapContainer, TileLayer, Marker } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -30,21 +30,21 @@ const ComplaintDetails = () => {
   const { data: complaint, isLoading } = useQuery({
     queryKey: ['complaint', id],
     queryFn: async () => {
-      const res = await axios.get(`${import.meta.env.VITE_API_BASE_URL}/complaints/${id}`);
+      const res = await api.get(`/complaints/${id}`);
       return res.data.complaint;
     }
   });
 
   const likeMutation = useMutation({
     mutationFn: async () => {
-      await axios.post(`${import.meta.env.VITE_API_BASE_URL}/complaints/${id}/like`);
+      await api.post(`/complaints/${id}/like`);
     },
     onSuccess: () => queryClient.invalidateQueries(['complaint', id])
   });
 
   const verifyMutation = useMutation({
     mutationFn: async () => {
-      await axios.post(`${import.meta.env.VITE_API_BASE_URL}/complaints/${id}/verify`);
+      await api.post(`/complaints/${id}/verify`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['complaint', id]);
@@ -54,7 +54,7 @@ const ComplaintDetails = () => {
 
   const commentMutation = useMutation({
     mutationFn: async (content) => {
-      await axios.post(`${import.meta.env.VITE_API_BASE_URL}/complaints/${id}/comment`, { content });
+      await api.post(`/complaints/${id}/comment`, { content });
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['complaint', id]);
@@ -120,6 +120,10 @@ const ComplaintDetails = () => {
                 src={complaint.media?.[0]?.url || 'https://images.unsplash.com/photo-1590674116081-d93278550130?q=80&w=1200'}
                 className="w-full h-full object-cover"
                 alt={complaint.title}
+                onError={(event) => {
+                  event.currentTarget.onerror = null;
+                  event.currentTarget.src = 'https://images.unsplash.com/photo-1590674116081-d93278550130?q=80&w=1200';
+                }}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
               <div className="absolute bottom-6 left-6 space-y-2">
