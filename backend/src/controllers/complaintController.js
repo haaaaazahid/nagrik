@@ -9,52 +9,94 @@ const generateComplaintId = () => {
 };
 
 exports.createComplaint = async (req, res) => {
-  const t = await sequelize.transaction();
+  let transaction;
   try {
-    const { title, description, category, latitude, longitude, address, priority } = req.body;
+    const { title, description, category, latitude, longitude, address, priority, transcript } = req.body;
     const userId = req.user.id;
 
-    let finalLat = parseFloat(latitude) || 0;
-    let finalLng = parseFloat(longitude) || 0;
+    if (!title || !category) {
+      return res.status(400).json({ message: 'Title and category are required.' });
+    }
+
+    const lat = Number(latitude);
+    const lng = Number(longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) ||
+        lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      return res.status(400).json({ message: 'A valid complaint location is required.' });
+    }
 
     const department = await Department.findOne({ where: { code: category } }) ||
       await Department.findOne({ where: { code: 'ROADS' } });
 
+    transaction = await sequelize.transaction();
     const complaint = await Complaint.create({
       complaintId: generateComplaintId(),
       userId,
-      title,
-      description: description || 'No description provided',
+      title: title.trim(),
+      description: description?.trim() || 'No description provided',
       category,
-      latitude: finalLat,
-      longitude: finalLng,
+      latitude: lat,
+      longitude: lng,
       address: address || '',
       priority: priority || 'Medium',
       departmentId: department ? department.id : null,
       status: 'Pending'
-    }, { transaction: t });
+    }, { transaction });
 
-    await t.commit();
+    const files = req.files || {};
+    const mediaRows = [
+      ...(files.images || []).map(file => ({
+        complaintId: complaint.id,
+        userId,
+        type: 'image',
+        url: file.path,
+        publicId: file.filename
+      })),
+      ...(files.videos || []).map(file => ({
+        complaintId: complaint.id,
+        userId,
+        type: 'video',
+        url: file.path,
+        publicId: file.filename
+      }))
+    ];
+
+    if (mediaRows.length) {
+      await Media.bulkCreate(mediaRows, { transaction });
+    }
+
+    if (files.audio?.[0]) {
+      await AudioReport.create({
+        complaintId: complaint.id,
+        userId,
+        url: files.audio[0].path,
+        transcript: transcript || null
+      }, { transaction });
+    }
+
+    await transaction.commit();
+    transaction = null;
 
     const fullComplaint = await Complaint.findByPk(complaint.id, {
       include: [
         { model: Media, as: 'media' },
+        { model: AudioReport, as: 'audioReports' },
         { model: User, as: 'user', attributes: ['name', 'profilePhoto'] },
         { model: Department, as: 'department' }
       ]
     });
 
     socketService.emitToAll('new_complaint', fullComplaint);
-
-    res.status(201).json({
+    return res.status(201).json({
       message: 'Complaint submitted successfully',
       complaint: fullComplaint
     });
-
   } catch (error) {
-    await t.rollback();
+    if (transaction) await transaction.rollback();
     console.error('Create Complaint Error:', error);
-    res.status(500).json({ message: 'Server error', error: error.message });
+    return res.status(500).json({
+      message: 'Unable to submit complaint. Please try again.'
+    });
   }
 };
 
