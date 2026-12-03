@@ -51,7 +51,7 @@ const Report = () => {
   const onDrop = (acceptedFiles) => {
     setFiles(prev => [...prev, ...acceptedFiles.map(file => Object.assign(file, {
       preview: URL.createObjectURL(file)
-    }))]);
+    }))].slice(0, 7));
   };
 
   const { getRootProps, getInputProps } = useDropzone({
@@ -89,6 +89,7 @@ const Report = () => {
     formData.append('longitude', location?.lng);
     formData.append('address', location?.address || '');
     if (transcript) formData.append('transcript', transcript);
+    if (transcript) formData.append('transcript', transcript);
 
     files.forEach(file => {
       if (file.type.startsWith('image/')) formData.append('images', file);
@@ -101,7 +102,6 @@ const Report = () => {
 
     try {
       await api.post('/complaints', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
       });
       navigate('/dashboard', { state: { message: 'Complaint filed successfully!' } });
     } catch (error) {
