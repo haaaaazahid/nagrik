@@ -2,9 +2,7 @@ const express = require('express');
 const router = express.Router();
 const complaintController = require('../controllers/complaintController');
 const { protect, authorize } = require('../middleware/authMiddleware');
-const multer = require('multer');
-
-const upload = multer({ storage: multer.memoryStorage() });
+const { upload } = require('../middleware/upload');
 
 // Public routes
 router.get('/', complaintController.getComplaints);
