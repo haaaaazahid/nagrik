@@ -15,7 +15,7 @@ import {
   CheckCircle2,
   Loader2
 } from 'lucide-react';
-import axios from 'axios';
+import api from '../services/api';
 import { useNavigate } from 'react-router-dom';
 import GoogleMapPicker from '../components/GoogleMapPicker';
 
@@ -88,6 +88,7 @@ const Report = () => {
     formData.append('latitude', location?.lat);
     formData.append('longitude', location?.lng);
     formData.append('address', location?.address || '');
+    if (transcript) formData.append('transcript', transcript);
 
     files.forEach(file => {
       if (file.type.startsWith('image/')) formData.append('images', file);
@@ -99,13 +100,13 @@ const Report = () => {
     }
 
     try {
-      await axios.post(`${import.meta.env.VITE_API_BASE_URL}/complaints`, formData, {
+      await api.post('/complaints', formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       navigate('/dashboard', { state: { message: 'Complaint filed successfully!' } });
     } catch (error) {
       console.error('Submission error:', error);
-      alert('Failed to submit report. Please try again.');
+      alert(error.response?.data?.message || 'Failed to submit report. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
