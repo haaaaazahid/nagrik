@@ -420,8 +420,8 @@ exports.updateStatus = async (req, res) => {
           const parsedUrl = new URL(item.url);
           const uploadPath = parsedUrl.pathname.split('/upload/')[1] || '';
           const publicId = uploadPath
-            .replace(/^.*?\/v\\d+\//, '')
-            .replace(/\\.[^/.]+$/, '');
+            .replace(/^.*?\/v\d+\//, '')
+            .replace(/\.[^/.]+$/, '');
           const removed = await removeCloudAsset(publicId, 'video');
           if (removed) removedAudioIds.push(item.id);
           else evidenceCleanupWarning = 'Some evidence could not be removed from storage.';
