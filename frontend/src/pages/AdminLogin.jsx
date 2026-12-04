@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { ShieldAlert, Terminal, Lock, ArrowRight, ShieldCheck } from 'lucide-react';
+import { ShieldAlert, Terminal, Lock, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import AuthLayout from '../components/auth/AuthLayout';
 import { useAuth } from '../context/AuthContext';
 
 const AdminLogin = () => {
-  const [credentials, setCredentials] = useState({ email: '', password: '', accessCode: '' });
+  const [credentials, setCredentials] = useState({ email: '', password: '' });
   const [loading, setLoading] = useState(false);
   const { loginWithEmail, authError } = useAuth();
 
@@ -14,7 +14,6 @@ const AdminLogin = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      // In a real app, we'd verify the accessCode or use a separate admin endpoint
       await loginWithEmail(credentials.email, credentials.password);
     } catch (err) {
       console.error(err);
@@ -67,18 +66,6 @@ const AdminLogin = () => {
               className={inputClasses}
               value={credentials.password}
               onChange={(e) => setCredentials({ ...credentials, password: e.target.value })}
-            />
-          </div>
-
-          <div className="relative group">
-            <ShieldCheck className="absolute left-4 top-1/2 -translate-y-1/2 text-red-500/50" size={18} />
-            <input
-              type="text"
-              required
-              placeholder="2FA_SECURE_CODE"
-              className={inputClasses}
-              value={credentials.accessCode}
-              onChange={(e) => setCredentials({ ...credentials, accessCode: e.target.value })}
             />
           </div>
 
