@@ -121,30 +121,46 @@ exports.createComplaint = async (req, res) => {
 exports.getComplaints = async (req, res) => {
   try {
     const { status, category, trending, userId, priority } = req.query;
-    const where = {};
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
+    const where = { status: { [require('sequelize').Op.ne]: 'Rejected' } };
 
-    if (status) where.status = status;
+    if (status && status !== 'Rejected') where.status = status;
     if (category) where.category = category;
     if (trending === 'true') where.isTrending = true;
     if (userId) where.userId = userId;
     if (priority) where.priority = priority;
 
-    const complaints = await Complaint.findAll({
+    const result = await Complaint.findAndCountAll({
       where,
-      include: [
-        { model: Media, as: 'media' },
-        { model: Like, as: 'likes' },
-        { model: Comment, as: 'comments', include: [{ model: User, as: 'user', attributes: ['name', 'profilePhoto'] }] },
-        { model: User, as: 'user', attributes: ['name', 'profilePhoto'] },
-        { model: Department, as: 'department' }
+      attributes: [
+        'id', 'complaintId', 'userId', 'title', 'description', 'category',
+        'latitude', 'longitude', 'address', 'priority', 'status',
+        'departmentId', 'isTrending', 'verificationCount', 'created_at'
       ],
-      order: [['created_at', 'DESC']]
+      include: [
+        { model: Media, as: 'media', attributes: ['id', 'type', 'url'] },
+        { model: Like, as: 'likes', attributes: ['id', 'userId'] },
+        { model: Comment, as: 'comments', attributes: ['id'] },
+        { model: User, as: 'user', attributes: ['name', 'profilePhoto'] },
+        { model: Department, as: 'department', attributes: ['id', 'name', 'code'] }
+      ],
+      distinct: true,
+      order: [['created_at', 'DESC']],
+      limit,
+      offset: (page - 1) * limit
     });
 
-    res.json({ complaints });
+    res.json({
+      complaints: result.rows,
+      total: result.count,
+      page,
+      limit,
+      totalPages: Math.ceil(result.count / limit)
+    });
   } catch (error) {
     console.error('Get Complaints Error:', error);
-    res.status(500).json({ message: 'Server error', error: error.message });
+    res.status(500).json({ message: 'Unable to fetch reports.' });
   }
 };
 
