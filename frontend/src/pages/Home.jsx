@@ -227,14 +227,19 @@ const Home = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {allComplaints?.slice(0, 6).map((item, i) => (
-            <motion.div
+            <Link
+              to={`/complaint/${item.complaintId}`}
               key={item.id}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: i * 0.1 }}
-              className="glass-card overflow-hidden border-white/5 group hover:border-primary/20 transition-all"
+              aria-label={`View full report: ${item.title}`}
+              className="block h-full rounded-3xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: i * 0.1 }}
+                className="glass-card h-full overflow-hidden border-white/5 group hover:border-primary/40 hover:-translate-y-1 transition-all cursor-pointer"
+              >
               <div className="h-56 relative overflow-hidden">
                 <img
                   src={item.media?.[0]?.url || 'https://images.unsplash.com/photo-1581094794329-c8112a89af12?q=80&w=800&auto=format&fit=crop'}
@@ -273,15 +278,13 @@ const Home = () => {
                       <MessageSquare size={16} /> {item.comments?.length || 0}
                     </span>
                   </div>
-                  <Link
-                    to={`/complaint/${item.complaintId}`}
-                    className="text-[10px] font-black uppercase text-primary tracking-widest hover:underline"
-                  >
-                    {item.status}
-                  </Link>
+                  <span className="text-[10px] font-black uppercase text-primary tracking-widest">
+                    {item.status} · VIEW DETAILS
+                  </span>
                 </div>
               </div>
-            </motion.div>
+              </motion.div>
+            </Link>
           ))}
 
           {!allComplaints?.length && [1, 2, 3].map(i => (
