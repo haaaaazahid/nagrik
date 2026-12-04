@@ -65,7 +65,14 @@ const uploadToCloudinary = async (req, res, next) => {
   // Validate every file before uploading any of them.
   for (const file of allFiles) {
     const detectedType = detectAllowedType(file.buffer);
-    if (!detectedType || detectedType !== file.mimetype) {
+    const compatibleContainer =
+      detectedType === 'video/mp4' &&
+      ['video/mp4', 'video/quicktime', 'audio/mp4'].includes(file.mimetype);
+    const compatibleWebm =
+      detectedType === 'video/webm' &&
+      ['video/webm', 'audio/webm'].includes(file.mimetype);
+
+    if (!detectedType || (!compatibleContainer && !compatibleWebm && detectedType !== file.mimetype)) {
       return res.status(400).json({
         message: `File "${file.originalname}" does not match an allowed file format.`
       });
