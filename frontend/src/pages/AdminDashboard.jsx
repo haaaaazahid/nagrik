@@ -49,8 +49,8 @@ const DeleteModal = ({ complaint, onConfirm, onCancel, isDeleting }) => (
     >
       <div className="flex items-start justify-between">
         <div>
-          <h3 className="text-xl font-black text-white">Delete Report?</h3>
-          <p className="text-gray-500 text-sm mt-1">This action cannot be undone.</p>
+          <h3 className="text-xl font-black text-white">Permanently delete rejected report?</h3>
+          <p className="text-gray-500 text-sm mt-1">This removes the report, comments, likes and stored attachments. This cannot be undone.</p>
         </div>
         <button onClick={onCancel} className="text-gray-500 hover:text-white">
           <X size={20} />
