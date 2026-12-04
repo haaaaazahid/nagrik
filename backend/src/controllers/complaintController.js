@@ -314,8 +314,20 @@ exports.verifyComplaint = async (req, res) => {
 exports.updateStatus = async (req, res) => {
   try {
     const { status } = req.body;
+    const allowedStatuses = ['Pending', 'In Review', 'Resolved', 'Rejected'];
+
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({ message: 'Invalid complaint status' });
+    }
+
     const complaint = await Complaint.findOne({ where: { complaintId: req.params.id } });
     if (!complaint) return res.status(404).json({ message: 'Complaint not found' });
+
+    // Department staff may only update complaints assigned to their own department.
+    if (req.user.role === 'department' &&
+        (!req.user.departmentId || Number(req.user.departmentId) !== Number(complaint.departmentId))) {
+      return res.status(403).json({ message: 'You can only update reports assigned to your department' });
+    }
 
     complaint.status = status;
     await complaint.save();
