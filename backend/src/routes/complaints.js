@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const complaintController = require('../controllers/complaintController');
 const { protect, authorize } = require('../middleware/authMiddleware');
-const { upload } = require('../middleware/upload');
+const { upload, uploadToCloudinary } = require('../middleware/upload');
 
 // Public routes
 router.get('/', complaintController.getComplaints);
@@ -17,6 +17,7 @@ router.post('/',
     { name: 'videos', maxCount: 2 },
     { name: 'audio', maxCount: 1 }
   ]),
+  uploadToCloudinary,
   complaintController.createComplaint
 );
 
