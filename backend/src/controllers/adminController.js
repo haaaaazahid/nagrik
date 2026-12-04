@@ -3,32 +3,38 @@ const { Op } = require('sequelize');
 
 const getStats = async (req, res) => {
   try {
-    const totalComplaints = await Complaint.count();
-    const pendingComplaints = await Complaint.count({ where: { status: 'Pending' } });
-    const resolvedComplaints = await Complaint.count({ where: { status: 'Resolved' } });
-    
-    const categoryStats = await Complaint.findAll({
-      attributes: [
-        'category',
-        [sequelize.fn('COUNT', sequelize.col('id')), 'count']
-      ],
-      group: ['category']
-    });
-
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-    
-    const dailyStats = await Complaint.findAll({
-      attributes: [
-        [sequelize.fn('DATE', sequelize.col('created_at')), 'date'],
-        [sequelize.fn('COUNT', sequelize.col('id')), 'count']
-      ],
-      where: {
-        created_at: { [Op.gte]: sevenDaysAgo }
-      },
-      group: [sequelize.fn('DATE', sequelize.col('created_at'))],
-      order: [[sequelize.fn('DATE', sequelize.col('created_at')), 'ASC']]
-    });
+
+    // Run independent aggregate queries concurrently instead of waiting
+    // for each database round-trip one by one.
+    const [
+      totalComplaints,
+      pendingComplaints,
+      resolvedComplaints,
+      categoryStats,
+      dailyStats
+    ] = await Promise.all([
+      Complaint.count(),
+      Complaint.count({ where: { status: 'Pending' } }),
+      Complaint.count({ where: { status: 'Resolved' } }),
+      Complaint.findAll({
+        attributes: [
+          'category',
+          [sequelize.fn('COUNT', sequelize.col('id')), 'count']
+        ],
+        group: ['category']
+      }),
+      Complaint.findAll({
+        attributes: [
+          [sequelize.fn('DATE', sequelize.col('created_at')), 'date'],
+          [sequelize.fn('COUNT', sequelize.col('id')), 'count']
+        ],
+        where: { created_at: { [Op.gte]: sevenDaysAgo } },
+        group: [sequelize.fn('DATE', sequelize.col('created_at'))],
+        order: [[sequelize.fn('DATE', sequelize.col('created_at')), 'ASC']]
+      })
+    ]);
 
     res.json({
       totalComplaints,
@@ -38,7 +44,8 @@ const getStats = async (req, res) => {
       dailyStats
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error('Get admin stats error:', error);
+    res.status(500).json({ message: 'Failed to fetch dashboard statistics' });
   }
 };
 
