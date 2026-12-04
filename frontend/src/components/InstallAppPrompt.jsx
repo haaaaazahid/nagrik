@@ -45,8 +45,8 @@ export default function InstallAppPrompt() {
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
     window.addEventListener('appinstalled', handleInstalled);
 
-    // iOS Safari does not fire beforeinstallprompt; show manual install steps.
-    if (isIOS()) showPrompt();
+    // Show the install card on every browser; use native prompt where available and instructions otherwise.
+    showPrompt();
 
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
