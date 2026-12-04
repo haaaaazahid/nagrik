@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Navbar from './components/Navbar';
 import NotificationToast from './components/NotificationToast';
+import InstallAppPrompt from './components/InstallAppPrompt';
 import Home from './pages/Home';
 import Report from './pages/Report';
 import Dashboard from './pages/Dashboard';
@@ -42,19 +43,17 @@ const PrivateRoute = ({ children, allowedRoles = [] }) => {
   return children;
 };
 
-const PageWrapper = ({ children }) => {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -20 }}
-      transition={{ duration: 0.4, ease: "easeOut" }}
-      className="w-full"
-    >
-      {children}
-    </motion.div>
-  );
-};
+const PageWrapper = ({ children }) => (
+  <motion.div
+    initial={{ opacity: 0, y: 20 }}
+    animate={{ opacity: 1, y: 0 }}
+    exit={{ opacity: 0, y: -20 }}
+    transition={{ duration: 0.4, ease: "easeOut" }}
+    className="w-full"
+  >
+    {children}
+  </motion.div>
+);
 
 const AnimatedRoutes = () => {
   const location = useLocation();
@@ -64,66 +63,30 @@ const AnimatedRoutes = () => {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/admin-login" element={<AdminLogin />} />
-
-        <Route path="/" element={
-          <PrivateRoute>
-            <PageWrapper><Home /></PageWrapper>
-          </PrivateRoute>
-        } />
-
-        <Route path="/report" element={
-          <PrivateRoute>
-            <PageWrapper><Report /></PageWrapper>
-          </PrivateRoute>
-        } />
-
-        <Route path="/dashboard" element={
-          <PrivateRoute>
-            <PageWrapper><Dashboard /></PageWrapper>
-          </PrivateRoute>
-        } />
-
-        <Route path="/settings" element={
-          <PrivateRoute>
-            <PageWrapper><Settings /></PageWrapper>
-          </PrivateRoute>
-        } />
-
-        <Route path="/notifications" element={
-          <PrivateRoute>
-            <PageWrapper><Notifications /></PageWrapper>
-          </PrivateRoute>
-        } />
-
-        <Route path="/admin" element={
-          <PrivateRoute allowedRoles={['admin', 'super_admin']}>
-            <PageWrapper><AdminDashboard /></PageWrapper>
-          </PrivateRoute>
-        } />
-
-        <Route path="/complaint/:id" element={
-          <PrivateRoute>
-            <PageWrapper><ComplaintDetails /></PageWrapper>
-          </PrivateRoute>
-        } />
+        <Route path="/" element={<PrivateRoute><PageWrapper><Home /></PageWrapper></PrivateRoute>} />
+        <Route path="/report" element={<PrivateRoute><PageWrapper><Report /></PageWrapper></PrivateRoute>} />
+        <Route path="/dashboard" element={<PrivateRoute><PageWrapper><Dashboard /></PageWrapper></PrivateRoute>} />
+        <Route path="/settings" element={<PrivateRoute><PageWrapper><Settings /></PageWrapper></PrivateRoute>} />
+        <Route path="/notifications" element={<PrivateRoute><PageWrapper><Notifications /></PageWrapper></PrivateRoute>} />
+        <Route path="/admin" element={<PrivateRoute allowedRoles={['admin', 'super_admin']}><PageWrapper><AdminDashboard /></PageWrapper></PrivateRoute>} />
+        <Route path="/complaint/:id" element={<PrivateRoute><PageWrapper><ComplaintDetails /></PageWrapper></PrivateRoute>} />
       </Routes>
     </AnimatePresence>
   );
 };
 
-const AppInner = () => {
-  return (
-    <AuthProvider>
-      <div className="min-h-screen bg-background text-white selection:bg-primary/30 bg-mesh">
-        <Navbar />
-        <NotificationToast />
-        <main className="container mx-auto px-4 pt-24 pb-12">
-          <AnimatedRoutes />
-        </main>
-      </div>
-    </AuthProvider>
-  );
-};
+const AppInner = () => (
+  <AuthProvider>
+    <div className="min-h-screen bg-background text-white selection:bg-primary/30 bg-mesh">
+      <Navbar />
+      <NotificationToast />
+      <InstallAppPrompt />
+      <main className="container mx-auto px-4 pt-24 pb-12">
+        <AnimatedRoutes />
+      </main>
+    </div>
+  </AuthProvider>
+);
 
 function App() {
   return (
