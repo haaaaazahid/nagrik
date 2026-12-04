@@ -14,8 +14,24 @@ exports.createComplaint = async (req, res) => {
     const { title, description, category, latitude, longitude, address, priority, transcript } = req.body;
     const userId = req.user.id;
 
-    if (!title || !category) {
+    if (typeof title !== 'string' || !title.trim() || typeof category !== 'string' || !category.trim()) {
       return res.status(400).json({ message: 'Title and category are required.' });
+    }
+
+    const cleanTitle = title.trim();
+    const cleanDescription = typeof description === 'string' ? description.trim() : '';
+    const cleanAddress = typeof address === 'string' ? address.trim() : '';
+    const cleanTranscript = typeof transcript === 'string' ? transcript.trim() : '';
+    const allowedPriorities = ['Low', 'Medium', 'High', 'Emergency'];
+
+    if (cleanTitle.length > 150) {
+      return res.status(400).json({ message: 'Title must be 150 characters or fewer.' });
+    }
+    if (cleanDescription.length > 10000 || cleanAddress.length > 500 || cleanTranscript.length > 10000) {
+      return res.status(400).json({ message: 'Description, address, or transcript exceeds the allowed length.' });
+    }
+    if (priority && !allowedPriorities.includes(priority)) {
+      return res.status(400).json({ message: 'Invalid complaint priority.' });
     }
 
     const lat = Number(latitude);
@@ -25,19 +41,21 @@ exports.createComplaint = async (req, res) => {
       return res.status(400).json({ message: 'A valid complaint location is required.' });
     }
 
-    const department = await Department.findOne({ where: { code: category } }) ||
-      await Department.findOne({ where: { code: 'ROADS' } });
+    const department = await Department.findOne({ where: { code: category.trim() } });
+    if (!department) {
+      return res.status(400).json({ message: 'Select a valid complaint category.' });
+    }
 
     transaction = await sequelize.transaction();
     const complaint = await Complaint.create({
       complaintId: generateComplaintId(),
       userId,
-      title: title.trim(),
-      description: description?.trim() || 'No description provided',
-      category,
+      title: cleanTitle,
+      description: cleanDescription || 'No description provided',
+      category: category.trim(),
       latitude: lat,
       longitude: lng,
-      address: address || '',
+      address: cleanAddress,
       priority: priority || 'Medium',
       departmentId: department ? department.id : null,
       status: 'Pending'
@@ -70,7 +88,7 @@ exports.createComplaint = async (req, res) => {
         complaintId: complaint.id,
         userId,
         url: files.audio[0].path,
-        transcript: transcript || null
+        transcript: cleanTranscript || null
       }, { transaction });
     }
 
@@ -236,14 +254,33 @@ exports.addComment = async (req, res) => {
   try {
     const { content, parentId } = req.body;
 
+    if (typeof content !== 'string' || !content.trim() || content.trim().length > 2000) {
+      return res.status(400).json({ message: 'Comment must contain 1 to 2,000 characters.' });
+    }
+
     const complaint = await Complaint.findOne({ where: { complaintId: req.params.id } });
     if (!complaint) return res.status(404).json({ message: 'Complaint not found' });
+
+    let validatedParentId = null;
+    if (parentId !== undefined && parentId !== null && parentId !== '') {
+      const parsedParentId = Number(parentId);
+      if (!Number.isSafeInteger(parsedParentId) || parsedParentId <= 0) {
+        return res.status(400).json({ message: 'Invalid parent comment.' });
+      }
+      const parentComment = await Comment.findOne({
+        where: { id: parsedParentId, complaintId: complaint.id }
+      });
+      if (!parentComment) {
+        return res.status(400).json({ message: 'Parent comment does not belong to this report.' });
+      }
+      validatedParentId = parsedParentId;
+    }
 
     const comment = await Comment.create({
       complaintId: complaint.id,
       userId: req.user.id,
-      parentId: parentId || null,
-      content
+      parentId: validatedParentId,
+      content: content.trim()
     });
 
     const user = await User.findByPk(req.user.id, {
@@ -263,7 +300,7 @@ exports.addComment = async (req, res) => {
         userId: complaint.userId,
         type: 'comment',
         title: 'New comment on your report!',
-        message: `${user.name} commented: "${content.substring(0, 50)}"`,
+        message: `${user.name} commented: "${content.trim().substring(0, 50)}"`,
         relatedId: complaint.id
       });
       socketService.emitToUser(complaint.userId, 'notification', {
