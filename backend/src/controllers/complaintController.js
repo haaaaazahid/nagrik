@@ -445,8 +445,8 @@ exports.deleteComplaint = async (req, res) => {
           const parsedUrl = new URL(item.url);
           const uploadPath = parsedUrl.pathname.split('/upload/')[1] || '';
           const publicId = uploadPath
-            .replace(/^.*?\\/v\\d+\\//, '')
-            .replace(/\\.[^/.]+$/, '');
+            .replace(/^.*?\/v\d+\//, '')
+            .replace(/\.[^/.]+$/, '');
           return { publicId, resourceType: 'video' };
         } catch {
           return { publicId: null, resourceType: 'video' };
