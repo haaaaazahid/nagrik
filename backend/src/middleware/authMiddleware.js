@@ -2,42 +2,45 @@ const jwt = require('jsonwebtoken');
 const { User } = require('../models');
 
 exports.protect = async (req, res, next) => {
-  let token;
+  const authorization = req.headers.authorization || '';
+  const [scheme, token] = authorization.split(' ');
 
-  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-    token = req.headers.authorization.split(' ')[1];
+  if (scheme !== 'Bearer' || !token) {
+    return res.status(401).json({ message: 'Not authorized, no valid bearer token' });
   }
 
-  if (!token) {
-    return res.status(401).json({ message: 'Not authorized, no token' });
+  if (!process.env.JWT_SECRET) {
+    console.error('JWT_SECRET is not configured');
+    return res.status(500).json({ message: 'Authentication service is not configured' });
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'localdevsecret');
-    
-    // Find user and attach to request
-    req.user = await User.findByPk(decoded.id, {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const user = await User.findByPk(decoded.id, {
       attributes: { exclude: ['passwordHash'] }
     });
 
-    if (!req.user) {
+    if (!user) {
       return res.status(401).json({ message: 'Not authorized, user not found' });
     }
 
-    next();
+    req.user = user;
+    return next();
   } catch (error) {
-    return res.status(401).json({ message: 'Not authorized, token failed' });
+    if (error.name === 'JsonWebTokenError' || error.name === 'TokenExpiredError' || error.name === 'NotBeforeError') {
+      return res.status(401).json({ message: 'Not authorized, token is invalid or expired' });
+    }
+
+    console.error('Authentication middleware error:', error);
+    return res.status(500).json({ message: 'Authentication failed' });
   }
 };
 
-// Role-based authorization middleware
 exports.authorize = (...roles) => {
   return (req, res, next) => {
-    if (!roles.includes(req.user.role)) {
-      return res.status(403).json({ 
-        message: `User role ${req.user.role} is not authorized to access this route` 
-      });
+    if (!req.user || !roles.includes(req.user.role)) {
+      return res.status(403).json({ message: 'You are not authorized to access this resource' });
     }
-    next();
+    return next();
   };
 };
