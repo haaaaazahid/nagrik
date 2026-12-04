@@ -150,12 +150,14 @@ const ActionsDropdown = ({ complaint, onStatusChange, onView, onDelete }) => {
             <XCircle size={14} /> Reject
           </button>
           <div className="border-t border-white/5" />
-          <button
-            onClick={() => { onDelete(complaint); setOpen(false); }}
-            className="w-full flex items-center gap-3 px-4 py-3 text-xs font-black uppercase tracking-widest hover:bg-red-500/10 transition-colors text-red-400"
-          >
-            <Trash2 size={14} /> Delete Report
-          </button>
+          {complaint.status === 'Rejected' && (
+            <button
+              onClick={() => { onDelete(complaint); setOpen(false); }}
+              className="w-full flex items-center gap-3 px-4 py-3 text-xs font-black uppercase tracking-widest hover:bg-red-500/10 transition-colors text-red-400"
+            >
+              <Trash2 size={14} /> Permanently Delete
+            </button>
+          )}
         </div>
       )}
     </div>
