@@ -130,6 +130,51 @@ exports.getComplaints = async (req, res) => {
   }
 };
 
+exports.getAdminComplaints = async (req, res) => {
+  try {
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 50));
+    const offset = (page - 1) * limit;
+    const { status, category, priority, search } = req.query;
+    const where = {};
+
+    if (status) where.status = status;
+    if (category) where.category = category;
+    if (priority) where.priority = priority;
+    if (search) {
+      const { Op } = require('sequelize');
+      where[Op.or] = [
+        { title: { [Op.like]: `%${search}%` } },
+        { complaintId: { [Op.like]: `%${search}%` } },
+        { address: { [Op.like]: `%${search}%` } },
+        { category: { [Op.like]: `%${search}%` } }
+      ];
+    }
+
+    const result = await Complaint.findAndCountAll({
+      where,
+      attributes: [
+        'id', 'complaintId', 'title', 'category', 'priority',
+        'status', 'address', 'created_at'
+      ],
+      order: [['created_at', 'DESC']],
+      limit,
+      offset
+    });
+
+    res.json({
+      complaints: result.rows,
+      total: result.count,
+      page,
+      limit,
+      totalPages: Math.ceil(result.count / limit)
+    });
+  } catch (error) {
+    console.error('Get admin complaints error:', error);
+    res.status(500).json({ message: 'Failed to fetch reports' });
+  }
+};
+
 exports.getComplaintById = async (req, res) => {
   try {
     const complaint = await Complaint.findOne({
