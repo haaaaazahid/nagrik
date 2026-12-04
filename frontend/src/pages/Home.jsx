@@ -35,7 +35,7 @@ const Home = () => {
   const { data: allComplaints } = useQuery({
     queryKey: ['allComplaints'],
     queryFn: async () => {
-      const res = await axios.get(`${import.meta.env.VITE_API_BASE_URL}/complaints`);
+      const res = await axios.get(`${import.meta.env.VITE_API_BASE_URL}/complaints`, { params: { limit: 6 } });
       return res.data.complaints;
     },
     staleTime: 30000,
