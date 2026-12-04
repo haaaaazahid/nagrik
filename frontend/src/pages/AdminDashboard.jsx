@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import axios from 'axios';
+import api from '../services/api';
 import { useNavigate } from 'react-router-dom';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -10,7 +10,7 @@ import {
 import {
   LayoutDashboard, Map as MapIcon, FileText, Users as UsersIcon,
   AlertTriangle, TrendingUp, Filter, Download, Search, MoreVertical,
-  CheckCircle2, Clock, XCircle, Eye, Trash2, Shield, ShieldOff, X
+  CheckCircle2, Clock, XCircle, Eye, Trash2, X
 } from 'lucide-react';
 import { MapContainer, TileLayer, Marker } from 'react-leaflet';
 import L from 'leaflet';
@@ -176,7 +176,7 @@ const AdminDashboard = () => {
   const { data: stats } = useQuery({
     queryKey: ['adminStats'],
     queryFn: async () => {
-      const res = await axios.get(`${import.meta.env.VITE_API_BASE_URL}/admin/stats`);
+      const res = await api.get('/admin/stats');
       return res.data;
     }
   });
@@ -184,7 +184,7 @@ const AdminDashboard = () => {
   const { data: complaints } = useQuery({
     queryKey: ['adminComplaints'],
     queryFn: async () => {
-      const res = await axios.get(`${import.meta.env.VITE_API_BASE_URL}/complaints`);
+      const res = await api.get('/complaints');
       return res.data.complaints;
     }
   });
@@ -192,7 +192,7 @@ const AdminDashboard = () => {
   const { data: heatmapData } = useQuery({
     queryKey: ['heatmapData'],
     queryFn: async () => {
-      const res = await axios.get(`${import.meta.env.VITE_API_BASE_URL}/admin/heatmap`);
+      const res = await api.get('/admin/heatmap');
       return res.data.complaints;
     },
     enabled: activeTab === 'map'
@@ -201,7 +201,7 @@ const AdminDashboard = () => {
   const { data: users, isLoading: usersLoading } = useQuery({
     queryKey: ['adminUsers'],
     queryFn: async () => {
-      const res = await axios.get(`${import.meta.env.VITE_API_BASE_URL}/admin/users`);
+      const res = await api.get('/admin/users');
       return res.data.users;
     },
     enabled: activeTab === 'users'
@@ -209,26 +209,19 @@ const AdminDashboard = () => {
 
   const updateStatusMutation = useMutation({
     mutationFn: async ({ id, status }) => {
-      await axios.put(`${import.meta.env.VITE_API_BASE_URL}/complaints/${id}/status`, { status });
+      await api.put(`/complaints/${id}/status`, { status });
     },
-    onSuccess: () => queryClient.invalidateQueries(['adminComplaints'])
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['adminComplaints'] })
   });
 
   const deleteMutation = useMutation({
     mutationFn: async (complaintId) => {
-      await axios.delete(`${import.meta.env.VITE_API_BASE_URL}/complaints/${complaintId}`);
+      await api.delete(`/complaints/${complaintId}`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(['adminComplaints']);
+      queryClient.invalidateQueries({ queryKey: ['adminComplaints'] });
       setDeleteTarget(null);
     }
-  });
-
-  const toggleAdminMutation = useMutation({
-    mutationFn: async ({ userId, role }) => {
-      await axios.put(`${import.meta.env.VITE_API_BASE_URL}/admin/users/${userId}/role`, { role });
-    },
-    onSuccess: () => queryClient.invalidateQueries(['adminUsers'])
   });
 
   // Export CSV
@@ -510,8 +503,7 @@ const AdminDashboard = () => {
                       <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-gray-500">Issue</th>
                       <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-gray-500">Priority</th>
                       <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-gray-500">Status</th>
-                      <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-gray-500 text-right">Actions</th>
-                    </tr>
+                      </tr>
                   </thead>
                   <tbody>
                     {filteredComplaints.map((c) => (
@@ -640,25 +632,6 @@ const AdminDashboard = () => {
                         <div className="text-xs font-bold text-gray-500">
                           {new Date(u.created_at).toLocaleDateString()}
                         </div>
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <button
-                          onClick={() => toggleAdminMutation.mutate({
-                            userId: u.id,
-                            role: u.role === 'admin' ? 'citizen' : 'admin'
-                          })}
-                          disabled={toggleAdminMutation.isPending}
-                          className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ml-auto disabled:opacity-50 ${
-                            u.role === 'admin'
-                              ? 'bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/20'
-                              : 'bg-primary/10 text-primary hover:bg-primary/20 border border-primary/20'
-                          }`}
-                        >
-                          {u.role === 'admin'
-                            ? <><ShieldOff size={12} /> Revoke Admin</>
-                            : <><Shield size={12} /> Make Admin</>
-                          }
-                        </button>
                       </td>
                     </tr>
                   ))}
