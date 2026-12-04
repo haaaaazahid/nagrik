@@ -16,14 +16,20 @@ if (!admin.apps.length) {
 }
 
 const generateToken = (userId, role, departmentId = null) => {
+  if (!process.env.JWT_SECRET) {
+    throw new Error('JWT_SECRET is not configured');
+  }
+
   return jwt.sign(
     { id: userId, role, departmentId },
-    process.env.JWT_SECRET || 'localdevsecret',
+    process.env.JWT_SECRET,
     { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
   );
 };
 
 exports.signup = async (req, res) => {
+  return res.status(410).json({ message: 'Direct API signup is disabled. Register through Firebase authentication.' });
+  /*
   try {
     const { email, name, googleId, profilePhoto } = req.body;
     let user = await User.findOne({ where: { email } });
@@ -37,9 +43,12 @@ exports.signup = async (req, res) => {
   } catch (error) {
     res.status(500).json({ message: 'Signup error', error: error.message });
   }
+  */
 };
 
 exports.login = async (req, res) => {
+  return res.status(410).json({ message: 'Email-only API login is disabled. Authenticate through Firebase and exchange a verified ID token.' });
+  /*
   try {
     const { email } = req.body;
     const user = await User.findOne({ where: { email } });
@@ -49,6 +58,7 @@ exports.login = async (req, res) => {
   } catch (error) {
     res.status(500).json({ message: 'Login error', error: error.message });
   }
+  */
 };
 
 exports.googleLogin = async (req, res) => {
