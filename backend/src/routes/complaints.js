@@ -6,6 +6,7 @@ const { upload } = require('../middleware/upload');
 
 // Public routes
 router.get('/', complaintController.getComplaints);
+router.get('/admin-feed', protect, authorize('admin'), complaintController.getAdminComplaints);
 router.get('/:id', complaintController.getComplaintById);
 
 // Protected routes
