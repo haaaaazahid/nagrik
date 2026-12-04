@@ -1,6 +1,7 @@
 const express = require('express');
 const http = require('http');
 const cors = require('cors');
+const { rateLimit } = require('express-rate-limit');
 const dotenv = require('dotenv');
 const { sequelize, Department } = require('./models');
 const socketService = require('./services/socket');
@@ -8,6 +9,7 @@ const socketService = require('./services/socket');
 dotenv.config();
 
 const app = express();
+app.set('trust proxy', 1);
 const server = http.createServer(app);
 
 socketService.init(server);
@@ -24,8 +26,17 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 300,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { message: 'Too many requests. Please try again later.' }
+});
+app.use('/api', apiLimiter);
 
 app.get('/health', (req, res) => {
   res.json({ status: 'OK', message: 'NAGRIK API is running' });
