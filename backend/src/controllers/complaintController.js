@@ -386,54 +386,7 @@ exports.updateStatus = async (req, res) => {
     complaint.status = status;
     await complaint.save();
 
-    // A rejected report keeps its audit record, but its uploaded evidence is
-    // removed from Cloudinary and the related media rows are deleted.
-    let evidenceCleanupWarning = null;
-    if (status === 'Rejected') {
-      const [mediaItems, audioItems] = await Promise.all([
-        Media.findAll({ where: { complaintId: complaint.id } }),
-        AudioReport.findAll({ where: { complaintId: complaint.id } })
-      ]);
-      const removedMediaIds = [];
-      const removedAudioIds = [];
-
-      const removeCloudAsset = async (publicId, resourceType) => {
-        if (!publicId) return false;
-        const result = await cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
-        return result?.result === 'ok' || result?.result === 'not found';
-      };
-
-      for (const item of mediaItems) {
-        try {
-          const removed = await removeCloudAsset(item.publicId, item.type === 'image' ? 'image' : 'video');
-          if (removed) removedMediaIds.push(item.id);
-          else evidenceCleanupWarning = 'Some evidence could not be removed from storage.';
-        } catch (cleanupError) {
-          console.error('Rejected report media cleanup error:', cleanupError);
-          evidenceCleanupWarning = 'Some evidence could not be removed from storage.';
-        }
-      }
-
-      for (const item of audioItems) {
-        try {
-          // Audio is uploaded to Cloudinary as a video resource.
-          const parsedUrl = new URL(item.url);
-          const uploadPath = parsedUrl.pathname.split('/upload/')[1] || '';
-          const publicId = uploadPath
-            .replace(/^.*?\/v\d+\//, '')
-            .replace(/\.[^/.]+$/, '');
-          const removed = await removeCloudAsset(publicId, 'video');
-          if (removed) removedAudioIds.push(item.id);
-          else evidenceCleanupWarning = 'Some evidence could not be removed from storage.';
-        } catch (cleanupError) {
-          console.error('Rejected report audio cleanup error:', cleanupError);
-          evidenceCleanupWarning = 'Some evidence could not be removed from storage.';
-        }
-      }
-
-      if (removedMediaIds.length) await Media.destroy({ where: { id: removedMediaIds } });
-      if (removedAudioIds.length) await AudioReport.destroy({ where: { id: removedAudioIds } });
-    }
+    // Rejection changes status only. Evidence is retained until an admin explicitly deletes the rejected report.
 
     await Notification.create({
       userId: complaint.userId,
@@ -459,17 +412,77 @@ exports.updateStatus = async (req, res) => {
 };
 
 exports.deleteComplaint = async (req, res) => {
+  const transaction = await sequelize.transaction();
   try {
     const complaint = await Complaint.findOne({
       where: { complaintId: req.params.id }
     });
-    if (!complaint) return res.status(404).json({ message: 'Complaint not found' });
+    if (!complaint) {
+      await transaction.rollback();
+      return res.status(404).json({ message: 'Complaint not found' });
+    }
 
-    await complaint.destroy();
+    // Permanent deletion is deliberately restricted to rejected reports.
+    if (complaint.status !== 'Rejected') {
+      await transaction.rollback();
+      return res.status(409).json({ message: 'Only rejected reports can be permanently deleted.' });
+    }
+
+    const [mediaItems, audioItems] = await Promise.all([
+      Media.findAll({ where: { complaintId: complaint.id } }),
+      AudioReport.findAll({ where: { complaintId: complaint.id } })
+    ]);
+
+    // Remove cloud assets first. If storage cleanup fails, retain the report
+    // and its database references so an admin can retry safely.
+    const assets = [
+      ...mediaItems.map(item => ({
+        publicId: item.publicId,
+        resourceType: item.type === 'image' ? 'image' : 'video'
+      })),
+      ...audioItems.map(item => {
+        try {
+          const parsedUrl = new URL(item.url);
+          const uploadPath = parsedUrl.pathname.split('/upload/')[1] || '';
+          const publicId = uploadPath
+            .replace(/^.*?\\/v\\d+\\//, '')
+            .replace(/\\.[^/.]+$/, '');
+          return { publicId, resourceType: 'video' };
+        } catch {
+          return { publicId: null, resourceType: 'video' };
+        }
+      })
+    ];
+
+    for (const asset of assets) {
+      if (!asset.publicId) {
+        await transaction.rollback();
+        return res.status(502).json({ message: 'Could not identify every stored attachment. Report was not deleted.' });
+      }
+      const result = await cloudinary.uploader.destroy(asset.publicId, {
+        resource_type: asset.resourceType
+      });
+      if (!['ok', 'not found'].includes(result?.result)) {
+        await transaction.rollback();
+        return res.status(502).json({ message: 'Could not delete all attachments. Report was not deleted; please retry.' });
+      }
+    }
+
+    // Remove dependent rows explicitly rather than relying on DB cascade rules.
+    await Comment.destroy({ where: { complaintId: complaint.id, parentId: { [require('sequelize').Op.ne]: null } }, transaction });
+    await Comment.destroy({ where: { complaintId: complaint.id, parentId: null }, transaction });
+    await Like.destroy({ where: { complaintId: complaint.id }, transaction });
+    await Media.destroy({ where: { complaintId: complaint.id }, transaction });
+    await AudioReport.destroy({ where: { complaintId: complaint.id }, transaction });
+    await Notification.destroy({ where: { relatedId: complaint.id }, transaction });
+    await complaint.destroy({ transaction });
+
+    await transaction.commit();
     socketService.emitToAll('complaint_deleted', { complaintId: req.params.id });
-    res.json({ message: 'Complaint deleted successfully' });
+    return res.json({ message: 'Rejected report and its attachments permanently deleted.' });
   } catch (error) {
-    console.error('Delete error:', error);
-    res.status(500).json({ message: 'Server error', error: error.message });
+    if (!transaction.finished) await transaction.rollback();
+    console.error('Delete rejected report error:', error);
+    return res.status(500).json({ message: 'Unable to delete rejected report.' });
   }
 };
