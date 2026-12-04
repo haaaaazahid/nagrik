@@ -1,5 +1,6 @@
 const { Complaint, Department, Media, AudioReport, Comment, Like, User, Notification, sequelize } = require('../models');
 const socketService = require('../services/socket');
+const { cloudinary } = require('../middleware/upload');
 const crypto = require('crypto');
 
 const generateComplaintId = () => {
@@ -385,6 +386,55 @@ exports.updateStatus = async (req, res) => {
     complaint.status = status;
     await complaint.save();
 
+    // A rejected report keeps its audit record, but its uploaded evidence is
+    // removed from Cloudinary and the related media rows are deleted.
+    let evidenceCleanupWarning = null;
+    if (status === 'Rejected') {
+      const [mediaItems, audioItems] = await Promise.all([
+        Media.findAll({ where: { complaintId: complaint.id } }),
+        AudioReport.findAll({ where: { complaintId: complaint.id } })
+      ]);
+      const removedMediaIds = [];
+      const removedAudioIds = [];
+
+      const removeCloudAsset = async (publicId, resourceType) => {
+        if (!publicId) return false;
+        const result = await cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
+        return result?.result === 'ok' || result?.result === 'not found';
+      };
+
+      for (const item of mediaItems) {
+        try {
+          const removed = await removeCloudAsset(item.publicId, item.type === 'image' ? 'image' : 'video');
+          if (removed) removedMediaIds.push(item.id);
+          else evidenceCleanupWarning = 'Some evidence could not be removed from storage.';
+        } catch (cleanupError) {
+          console.error('Rejected report media cleanup error:', cleanupError);
+          evidenceCleanupWarning = 'Some evidence could not be removed from storage.';
+        }
+      }
+
+      for (const item of audioItems) {
+        try {
+          // Audio is uploaded to Cloudinary as a video resource.
+          const parsedUrl = new URL(item.url);
+          const uploadPath = parsedUrl.pathname.split('/upload/')[1] || '';
+          const publicId = uploadPath
+            .replace(/^.*?\/v\\d+\//, '')
+            .replace(/\\.[^/.]+$/, '');
+          const removed = await removeCloudAsset(publicId, 'video');
+          if (removed) removedAudioIds.push(item.id);
+          else evidenceCleanupWarning = 'Some evidence could not be removed from storage.';
+        } catch (cleanupError) {
+          console.error('Rejected report audio cleanup error:', cleanupError);
+          evidenceCleanupWarning = 'Some evidence could not be removed from storage.';
+        }
+      }
+
+      if (removedMediaIds.length) await Media.destroy({ where: { id: removedMediaIds } });
+      if (removedAudioIds.length) await AudioReport.destroy({ where: { id: removedAudioIds } });
+    }
+
     await Notification.create({
       userId: complaint.userId,
       type: 'status',
@@ -398,7 +448,11 @@ exports.updateStatus = async (req, res) => {
     });
 
     socketService.emitToAll('status_update', { complaintId: complaint.complaintId, status });
-    res.json({ message: 'Status updated', complaint });
+    res.json({
+      message: 'Status updated',
+      complaint,
+      ...(evidenceCleanupWarning ? { warning: evidenceCleanupWarning } : {})
+    });
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });
   }
