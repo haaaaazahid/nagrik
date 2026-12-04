@@ -68,6 +68,39 @@ const GoogleMapPicker = ({ onLocationSelect, initialLocation }) => {
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState('');
 
+  // Ask for browser location as soon as the report location step opens.
+  useEffect(() => {
+    if (initialLocation || !navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(async (position) => {
+      const lat = position.coords.latitude;
+      const lng = position.coords.longitude;
+      const current = { lat, lng, address: `${lat.toFixed(5)}, ${lng.toFixed(5)}` };
+      setMarker(current);
+      setAddress('Your live location — finding address…');
+      setFlyTo(current);
+      onLocationSelect(current);
+
+      try {
+        const response = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`,
+          { headers: { 'Accept-Language': 'en' } }
+        );
+        if (response.ok) {
+          const data = await response.json();
+          const fullAddress = data.display_name || current.address;
+          setAddress(fullAddress);
+          onLocationSelect({ lat, lng, address: fullAddress });
+        } else {
+          setAddress(current.address);
+        }
+      } catch {
+        setAddress(current.address);
+      }
+    }, () => {
+      setSearchError('Location access is off. Allow location access in your browser, or search for a place and pin it manually.');
+    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+  }, []);
+
   const handleSearch = async () => {
     if (!searchQuery.trim()) return;
     setIsSearching(true);
@@ -77,7 +110,7 @@ const GoogleMapPicker = ({ onLocationSelect, initialLocation }) => {
     // Try Nominatim first
     try {
       const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(searchQuery)}&format=json&limit=5&countrycodes=in`,
+        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(searchQuery)}&format=json&limit=10&countrycodes=in`,
         { headers: { 'Accept-Language': 'en' } }
       );
       if (res.ok) {
@@ -95,7 +128,7 @@ const GoogleMapPicker = ({ onLocationSelect, initialLocation }) => {
     // Fallback: photon API (different server, may not be blocked)
     try {
       const res = await fetch(
-        `https://photon.komoot.io/api/?q=${encodeURIComponent(searchQuery)}&limit=5&lang=en`
+        `https://photon.komoot.io/api/?q=${encodeURIComponent(searchQuery)}&limit=10&lang=en`
       );
       if (res.ok) {
         const data = await res.json();
@@ -196,7 +229,7 @@ const GoogleMapPicker = ({ onLocationSelect, initialLocation }) => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-              placeholder="Search location or address..."
+              placeholder="Search an area, street, landmark or address..."
               className="w-full bg-white/5 border border-white/10 rounded-2xl py-3 pl-12 pr-4 text-white font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
             />
           </div>
