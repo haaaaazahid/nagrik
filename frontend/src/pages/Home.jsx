@@ -37,7 +37,10 @@ const Home = () => {
     queryFn: async () => {
       const res = await axios.get(`${import.meta.env.VITE_API_BASE_URL}/complaints`);
       return res.data.complaints;
-    }
+    },
+    staleTime: 30000,
+    gcTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false
   });
 
   const getCategoryCount = (id) =>
