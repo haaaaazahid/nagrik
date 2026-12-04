@@ -173,20 +173,25 @@ const AdminDashboard = () => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
-  const { data: stats } = useQuery({
+  const { data: stats, isLoading: statsLoading, isError: statsError } = useQuery({
     queryKey: ['adminStats'],
     queryFn: async () => {
       const res = await api.get('/admin/stats');
       return res.data;
-    }
+    },
+    staleTime: 30_000,
+    refetchOnWindowFocus: false
   });
 
-  const { data: complaints } = useQuery({
+  const { data: complaints, isLoading: complaintsLoading, isError: complaintsError } = useQuery({
     queryKey: ['adminComplaints'],
     queryFn: async () => {
-      const res = await api.get('/complaints');
+      const res = await api.get('/complaints/admin-feed', { params: { page: 1, limit: 50 } });
       return res.data.complaints;
-    }
+    },
+    enabled: activeTab === 'reports',
+    staleTime: 15_000,
+    refetchOnWindowFocus: false
   });
 
   const { data: heatmapData } = useQuery({
@@ -210,8 +215,24 @@ const AdminDashboard = () => {
   const updateStatusMutation = useMutation({
     mutationFn: async ({ id, status }) => {
       await api.put(`/complaints/${id}/status`, { status });
+      return { id, status };
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['adminComplaints'] })
+    onMutate: async ({ id, status }) => {
+      await queryClient.cancelQueries({ queryKey: ['adminComplaints'] });
+      const previousComplaints = queryClient.getQueryData(['adminComplaints']);
+      queryClient.setQueryData(['adminComplaints'], (current = []) =>
+        current.map(complaint =>
+          complaint.complaintId === id ? { ...complaint, status } : complaint
+        )
+      );
+      return { previousComplaints };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previousComplaints) {
+        queryClient.setQueryData(['adminComplaints'], context.previousComplaints);
+      }
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['adminComplaints'] })
   });
 
   const deleteMutation = useMutation({
@@ -430,13 +451,15 @@ const AdminDashboard = () => {
         )}
 
         {/* OVERVIEW */}
-        {activeTab === 'overview' && stats && (
+        {activeTab === 'overview' && statsLoading && <div className="glass-card p-10 text-center text-gray-400">Loading dashboard metrics...</div>}
+          {activeTab === 'overview' && statsError && <div className="glass-card p-10 text-center text-red-400">Unable to load dashboard metrics. Please refresh.</div>}
+          {activeTab === 'overview' && stats && (
           <div className="space-y-8">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {[
                 { label: 'Unresolved', value: stats.pendingComplaints, color: 'text-orange-500', icon: Clock },
                 { label: 'Resolved', value: stats.resolvedComplaints || 0, color: 'text-green-500', icon: CheckCircle2 },
-                { label: 'Total Reports', value: complaints?.length || 0, color: 'text-primary', icon: TrendingUp },
+                { label: 'Total Reports', value: stats.totalComplaints ?? 0, color: 'text-primary', icon: TrendingUp },
               ].map((m, i) => (
                 <div key={i} className="glass-card p-6 border-white/5 flex items-center justify-between group overflow-hidden">
                   <div>
@@ -486,10 +509,12 @@ const AdminDashboard = () => {
         {/* REPORTS */}
         {activeTab === 'reports' && (
           <div className="glass-card border-white/5 overflow-visible">
-            {!complaints ? (
-              <div className="p-12 text-center text-gray-500 font-black uppercase tracking-widest text-xs">
-                Loading reports...
-              </div>
+            {complaintsLoading ? (
+              <div className="p-12 text-center text-gray-500 font-black uppercase tracking-widest text-xs">Loading reports...</div>
+            ) : complaintsError ? (
+              <div className="p-12 text-center text-red-400 font-bold text-xs">Unable to load reports. Please try again.</div>
+            ) : !complaints ? (
+              <div className="p-12 text-center text-gray-500 font-black uppercase tracking-widest text-xs">No reports loaded.</div>
             ) : filteredComplaints?.length === 0 ? (
               <div className="p-12 text-center text-gray-500 font-black uppercase tracking-widest text-xs">
                 No reports match your filters
