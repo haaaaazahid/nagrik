@@ -41,7 +41,7 @@ const ComplaintDetails = () => {
       return response.data;
     },
     onMutate: async () => {
-      await queryClient.cancelQueries(['complaint', id]);
+      await queryClient.cancelQueries({ queryKey: ['complaint', id] });
       const previous = queryClient.getQueryData(['complaint', id]);
       const currentlyLiked = Boolean(previous?.likes?.some(like => Number(like.userId) === Number(user?.id)));
       queryClient.setQueryData(['complaint', id], current => {
@@ -59,7 +59,7 @@ const ComplaintDetails = () => {
     onError: (_error, _variables, context) => {
       if (context?.previous) queryClient.setQueryData(['complaint', id], context.previous);
     },
-    onSettled: () => queryClient.invalidateQueries(['complaint', id])
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['complaint', id] })
   });
 
   const verifyMutation = useMutation({
@@ -67,7 +67,7 @@ const ComplaintDetails = () => {
       await api.post(`/complaints/${id}/verify`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(['complaint', id]);
+      queryClient.invalidateQueries({ queryKey: ['complaint', id] });
       setVerifiedSuccess(true);
     }
   });
