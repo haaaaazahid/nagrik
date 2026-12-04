@@ -37,9 +37,29 @@ const ComplaintDetails = () => {
 
   const likeMutation = useMutation({
     mutationFn: async () => {
-      await api.post(`/complaints/${id}/like`);
+      const response = await api.post(`/complaints/${id}/like`);
+      return response.data;
     },
-    onSuccess: () => queryClient.invalidateQueries(['complaint', id])
+    onMutate: async () => {
+      await queryClient.cancelQueries(['complaint', id]);
+      const previous = queryClient.getQueryData(['complaint', id]);
+      const currentlyLiked = Boolean(previous?.likes?.some(like => Number(like.userId) === Number(user?.id)));
+      queryClient.setQueryData(['complaint', id], current => {
+        if (!current) return current;
+        const likes = current.likes || [];
+        return {
+          ...current,
+          likes: currentlyLiked
+            ? likes.filter(like => Number(like.userId) !== Number(user?.id))
+            : [...likes, { userId: user?.id }]
+        };
+      });
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous) queryClient.setQueryData(['complaint', id], context.previous);
+    },
+    onSettled: () => queryClient.invalidateQueries(['complaint', id])
   });
 
   const verifyMutation = useMutation({
@@ -54,10 +74,14 @@ const ComplaintDetails = () => {
 
   const commentMutation = useMutation({
     mutationFn: async (content) => {
-      await api.post(`/complaints/${id}/comment`, { content });
+      const response = await api.post(`/complaints/${id}/comment`, { content });
+      return response.data.comment;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries(['complaint', id]);
+    onSuccess: (newComment) => {
+      queryClient.setQueryData(['complaint', id], current => current
+        ? { ...current, comments: [...(current.comments || []), newComment] }
+        : current
+      );
       setComment('');
     }
   });
@@ -202,8 +226,11 @@ const ComplaintDetails = () => {
                   disabled={likeMutation.isPending}
                   className="flex flex-col items-center gap-1 group disabled:opacity-50"
                 >
-                  <Heart className="transition-all group-hover:text-red-400 text-gray-500" size={24} />
-                  <span className="text-[10px] font-black text-gray-500">
+                  <Heart
+                    className={`transition-all ${complaint.likes?.some(like => Number(like.userId) === Number(user?.id)) ? 'text-red-500 fill-red-500' : 'text-gray-500 group-hover:text-red-400'}`}
+                    size={24}
+                  />
+                  <span className={`text-[10px] font-black ${complaint.likes?.some(like => Number(like.userId) === Number(user?.id)) ? 'text-red-400' : 'text-gray-500'}`}>
                     {complaint.likes?.length || 0} Boosts
                   </span>
                 </button>
