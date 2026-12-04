@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "NAGRIK — Citizens Improving the City",
+  "short_name": "NAGRIK",
+  "description": "Report civic issues, track complaints, and help improve your city.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0d0d12",
+  "theme_color": "#0d0d12",
+  "icons": [
+    {
+      "src": "/nagrik-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
