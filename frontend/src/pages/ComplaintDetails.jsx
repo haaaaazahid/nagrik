@@ -115,18 +115,36 @@ const ComplaintDetails = () => {
             animate={{ opacity: 1, scale: 1 }}
             className="glass-card overflow-hidden border-white/10"
           >
-            <div className="aspect-video bg-black relative">
-              <img
-                src={complaint.media?.[0]?.url || 'https://images.unsplash.com/photo-1590674116081-d93278550130?q=80&w=1200'}
-                className="w-full h-full object-cover"
-                alt={complaint.title}
-                onError={(event) => {
-                  event.currentTarget.onerror = null;
-                  event.currentTarget.src = 'https://images.unsplash.com/photo-1590674116081-d93278550130?q=80&w=1200';
-                }}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-              <div className="absolute bottom-6 left-6 space-y-2">
+            <div className="bg-black/40">
+              {complaint.media?.length ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2">
+                  {complaint.media.map((media, index) => (
+                    <div key={media.id || index} className="relative min-h-64 bg-black overflow-hidden rounded-xl">
+                      {media.type === 'video' ? (
+                        <video
+                          src={media.url}
+                          controls
+                          preload="metadata"
+                          className="w-full h-full max-h-[520px] object-contain"
+                        />
+                      ) : (
+                        <a href={media.url} target="_blank" rel="noreferrer" className="block h-full">
+                          <img
+                            src={media.url}
+                            alt={`${complaint.title} — attachment ${index + 1}`}
+                            className="w-full h-full max-h-[520px] object-contain"
+                          />
+                        </a>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="aspect-video flex items-center justify-center text-gray-600">
+                  <span className="text-xs font-bold uppercase tracking-widest">No photo or video attached</span>
+                </div>
+              )}
+              <div className="p-6 space-y-3 bg-gradient-to-t from-black/90 to-transparent">
                 <div className="flex gap-2 flex-wrap">
                   <span className="bg-primary px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest">
                     {complaint.category}
@@ -134,11 +152,30 @@ const ComplaintDetails = () => {
                   <span className="bg-white/10 backdrop-blur-md px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-white/10">
                     {complaint.priority} Priority
                   </span>
+                  <span className="bg-white/10 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-white/10">
+                    {complaint.complaintId}
+                  </span>
                 </div>
                 <h1 className="text-3xl md:text-4xl font-black tracking-tighter">{complaint.title}</h1>
               </div>
             </div>
           </motion.div>
+
+          {complaint.audioReports?.length > 0 && (
+            <div className="glass-card p-6 border-white/5 space-y-3">
+              <h3 className="text-sm font-black uppercase tracking-[0.2em] text-primary">Voice recording</h3>
+              {complaint.audioReports.map((audio, index) => (
+                <div key={audio.id || index} className="space-y-2">
+                  <audio src={audio.url} controls className="w-full" />
+                  {audio.transcript && (
+                    <p className="text-sm text-gray-300 leading-relaxed">
+                      <span className="text-gray-500 font-bold">Transcript: </span>{audio.transcript}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* Description & Actions */}
           <div className="glass-card p-8 border-white/5 space-y-6">
